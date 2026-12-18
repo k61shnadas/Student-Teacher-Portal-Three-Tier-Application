@@ -13,7 +13,7 @@ function Home() {
         <meta name="description" content="Welcome to the Student–Teacher Portal V1" />
       </Helmet>
       <VStack spacing={6}>
-        <Heading size="2xl">Welcome to Student–Teacher Portal</Heading>
+        <Heading size="2xl">Welcome to Student–Teacher Portal2</Heading>
         <Text color="gray.600" _dark={{ color: 'gray.300' }}>
           Choose your role to continue
         </Text>
