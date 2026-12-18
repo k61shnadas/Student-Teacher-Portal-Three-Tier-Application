@@ -1,36 +1,41 @@
-name: Backend Build & Push
+name: Backend CI/CD
 
 on:
+  push:
+    branches: [master]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend.yml"
   workflow_dispatch:
 
 permissions:
   id-token: write
   contents: read
 
+concurrency:
+  group: backend-deploy
+  cancel-in-progress: false
+
 env:
   AWS_REGION: eu-west-1
   ECR_REPOSITORY: dev/backend
+  ECS_CLUSTER: ecs-demo-threetier
+  ECS_SERVICE: backend-td-service-ynv97ylu
+  TASK_FAMILY: <backend-task-family>
+  CONTAINER_NAME: backend
 
 jobs:
-  build-push:
+  deploy:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@v6
-      - name: Debug OIDC claims
-        run: |
-          TOKEN=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
-          PAYLOAD=$(echo "$TOKEN" | cut -d. -f2 | tr '_-' '/+')
-          python3 -c "import sys,base64,json; s=sys.argv[1]; s+='='*(-len(s)%4); d=json.loads(base64.b64decode(s)); print('sub:', d['sub']); print('aud:', d['aud'])" "$PAYLOAD"
+
       - name: Configure AWS (OIDC)
         uses: aws-actions/configure-aws-credentials@v5
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
-
-      - name: Verify AWS Account
-        run: aws sts get-caller-identity
 
       - name: Login to ECR
         id: ecr
@@ -43,3 +48,25 @@ jobs:
           file: ./backend/Dockerfile
           push: true
           tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+
+      - name: Get current task definition
+        run: |
+          aws ecs describe-task-definition \
+            --task-definition $TASK_FAMILY \
+            --query taskDefinition > task-definition.json
+
+      - name: Render new task definition
+        id: render
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-definition.json
+          container-name: ${{ env.CONTAINER_NAME }}
+          image: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+
+      - name: Deploy to ECS (rolling)
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render.outputs.task-definition }}
+          service: ${{ env.ECS_SERVICE }}
+          cluster: ${{ env.ECS_CLUSTER }}
+          wait-for-service-stability: true
