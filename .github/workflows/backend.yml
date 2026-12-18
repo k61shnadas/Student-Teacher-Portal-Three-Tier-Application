@@ -21,7 +21,7 @@ env:
   ECR_REPOSITORY: dev/backend
   ECS_CLUSTER: ecs-demo-threetier
   ECS_SERVICE: backend-td-service-ynv97ylu
-  TASK_FAMILY: <backend-task-family>
+  TASK_FAMILY: backend-td
   CONTAINER_NAME: backend
 
 jobs:
