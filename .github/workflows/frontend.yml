@@ -21,7 +21,7 @@ env:
   ECR_REPOSITORY: dev/frontend
   ECS_CLUSTER: ecs-demo-threetier
   ECS_SERVICE: frontend-td-service-ldi9rgio
-  TASK_FAMILY: <frontend-task-family>
+  TASK_FAMILY: frontend-td
   CONTAINER_NAME: frontend
 
 jobs:
